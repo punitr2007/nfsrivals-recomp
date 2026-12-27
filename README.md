@@ -133,6 +133,7 @@ picture and the speed, and why.
 ## What is next
 
 - Tiles of the picture that are dark for one frame, once or twice a minute
+- Dust and stones in the shade are darker than the ground there. Whether the original has that too is not known yet
 - Gamepads and the career as a cop
 - The picture in the first seconds after `F7`
 - A phone, after the PC

@@ -4,8 +4,12 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <mutex>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include <immintrin.h>
@@ -174,8 +178,23 @@ bool FindGridPlace(u8* base, u32 launcher, u32 place) {
   return true;
 }
 
-/** Puts the player's car on the grid of a race. Returns whether it is there. */
-bool MoveToRace(PPCContext& ctx, u8* base, u32 launcher) {
+/** Writes the place that a text names: position and the direction in the plane, "X Y Z FORWARD_X FORWARD_Z". */
+bool ReadPlace(u8* base, const std::string& text, u32 place) {
+  f32 x = 0.0f, y = 0.0f, z = 0.0f, forward_x = 0.0f, forward_z = 0.0f;
+  if (std::sscanf(text.c_str(), "%f %f %f %f %f", &x, &y, &z, &forward_x, &forward_z) != 5) {
+    return false;
+  }
+  const f32 matrix[] = {forward_z, 0.0f, -forward_x, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                        forward_x, 0.0f, forward_z,  0.0f, x,    y,    z,    1.0f};
+  for (u32 i = 0; i < std::size(matrix); ++i) {
+    REX_STORE_U32(place + 4 * i, std::bit_cast<u32>(matrix[i]));
+  }
+  return true;
+}
+
+/** Puts the player's car at the place that a function writes. Returns whether it is there. */
+template <typename WritePlace>
+bool MoveCar(PPCContext& ctx, u8* base, WritePlace write_place) {
   const PPCContext saved = ctx;
   constexpr u32 kFrameSize = 256;
   ctx.r1.u64 -= kFrameSize;
@@ -183,7 +202,7 @@ bool MoveToRace(PPCContext& ctx, u8* base, u32 launcher) {
   // Finds the car of a player.
   ctx.r3.u64 = client_player;
   __imp__sub_88B602A0(ctx, base);
-  const bool is_there = ctx.r3.u32 != 0 && FindGridPlace(base, launcher, place);
+  const bool is_there = ctx.r3.u32 != 0 && write_place(place);
   if (is_there) {
     // Puts a car (r3) at a place (r4) with a speed (f1), as after a crash.
     ctx.r4.u64 = place;
@@ -285,7 +304,15 @@ REX_HOOK_RAW(sub_883746C0) {
     }
   }
   was_down = is_down;
-  if (launcher != 0 && client_player != 0 && MoveToRace(ctx, base, launcher)) {
+  static std::string last_place;
+  if (const auto setting = REX_SETTINGS().Find("rivals.place"); setting && client_player != 0) {
+    if (std::string text = (*setting)->GetText(); text != last_place) {
+      last_place = std::move(text);
+      MoveCar(ctx, base, [&](u32 place) { return ReadPlace(base, last_place, place); });
+    }
+  }
+  if (launcher != 0 && client_player != 0 &&
+      MoveCar(ctx, base, [&](u32 place) { return FindGridPlace(base, launcher, place); })) {
     REXSYS_INFO("Starting race {}", next_race);
     const std::scoped_lock lock(race_mutex);
     next_launcher = launcher;

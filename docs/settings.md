@@ -35,6 +35,7 @@ the game puts it back. During a race it takes about 40 seconds, until the game g
 | `rivals.engine_options` | | Options for the game's engine, `-Table.Field value` |
 | `rivals.script` | | Test runs with timed button presses, such as `5:start,34:a,118-200:rt` |
 | `rivals.hold_file` | | Test runs: a file with the buttons that are held at the moment, for a program that plays |
+| `rivals.place` | | Test runs: puts the car at a place, `X Y Z FORWARD_X FORWARD_Z`. A line `at` and such a place in the `hold_file` does the same |
 
 Useful settings of ReXGlue, changed or added by the [patch](../sdk-patches):
 

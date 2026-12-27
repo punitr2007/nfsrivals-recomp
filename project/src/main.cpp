@@ -191,6 +191,9 @@ class RivalsSettings final : public rex::SettingOwner {
   REX_SETTING(std::string, hold_file, "",
               "Test runs: a file with the buttons that are held at the moment, such as \"rt left\", for a program that plays",
               rex::kNoSave);
+  REX_SETTING(std::string, place, "",
+              "Test runs: puts the car there, \"X Y Z FORWARD_X FORWARD_Z\". \"at\" and such a place in the hold_file do the same",
+              rex::kNoSave);
 
   REX_COMMAND(on_road, "Said by race_hooks.cpp when the player has a car", [this](std::string_view) {
     REXHID_INFO("On the road");
@@ -227,9 +230,11 @@ class NfsRivalsApp : public rex::app::TitleApp {
     if (const i32 rate = rivals_settings_.frame_rate.Get(); rate > 30) {
       // With VSync on, the engine runs at half the rate of the display whatever its limits are. One tick for each frame, as on
       // the console. With two, a late frame moves the world and the camera twice as far, which looks jerky at any rate.
+      // Drivers get a new pose after 0.02 s at the earliest. That is every frame of the console but only every second one here,
+      // and between those they stay behind their cars, so that they flicker behind the windows.
       options = std::format(
           "-Client.VSyncEnable 0 -RenderDevice.VsyncEnable 0 -GameTime.MaxVariableFps {0} -GameTime.MaxSimFps {0} "
-          "-GameTime.ForceSimRate {0} -GameTime.ClampTicks 1 ",
+          "-GameTime.ForceSimRate {0} -GameTime.ClampTicks 1 -GameAnimation.TemporalLoddingFirstDeltaTime 0 ",
           rate);
     }
     if (rivals_settings_.better_graphics.Get()) {
@@ -330,6 +335,13 @@ class NfsRivalsApp : public rex::app::TitleApp {
     std::ifstream file(path);
     std::string held;
     std::getline(file, held);
+    if (held.starts_with("at ")) {
+      held.erase(held.find_last_not_of(' ') + 1);
+      if (held.substr(3) != rivals_settings_.place.Get()) {
+        (void)rivals_settings_.place.Set(held.substr(3));
+      }
+      return;
+    }
     held = std::format(" {} ", held);
     for (size_t i = 0; i < kScriptButtons.size(); ++i) {
       const bool is_down = held.contains(std::format(" {} ", kScriptButtons[i].name));

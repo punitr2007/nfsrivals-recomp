@@ -51,6 +51,9 @@ as in a crash, some tiles are dark for one or two frames.
   speed down to 30 fps, but then the world and the camera move twice as far in every late frame. In 4 to 14 % of the frames they
   did, and driving looked jerky at 57 fps. With 1, as on the console, every frame is one tick: no uneven steps in 5749 frames. The
   game is a little slower instead while it does not reach 60 fps.
+- People closer than 30 m get a new pose after 0.02 s at the earliest (`GameAnimation.TemporalLoddingFirstDeltaTime`). That is every
+  frame of the console, but only every second one at 60 fps. In between, drivers stayed where they were while their cars moved on, up to
+  24 cm, so they flickered behind the windows. With 0 they do not move against the car at all.
 - The game waited twice in each frame for data that shaders write to memory. Only two of these shaders write something that the CPU
   needs at once: a flag for the job system (EE8EFBD093EF7EC2), and blocks of streamed meshes and textures (F276F91C18B33658). The
   engine now does these two on the CPU.
@@ -77,6 +80,9 @@ console, which costs far less than ReXGlue's own `resolution_scale`. Shaders tha
   (`position_use.h` in the patch follows the position through a shader and tells which kind it is).
 - Pixel shaders that only write to memory have to run once for each of the game's pixels.
 - Quads that copy a picture one by one start a little less than half a pixel off, or columns get lost.
+- So do the two blur steps of the ambient occlusion. They write a picture of 160x352 with 4 bytes for each pixel, whose memory the game
+  then reads as one of 640x352 with 1 byte. The two have their pixels in a different order in memory, so the first column of one, when it is
+  missing, is squares of 8x2 pixels all over the other. They showed as small dark dashes on roads.
 
 ## Errors in the picture and their causes
 
@@ -85,6 +91,8 @@ console, which costs far less than ReXGlue's own `resolution_scale`. Shaders tha
 | Smoke in dark blocks | Targets with 16 bit fixed point numbers are stored divided by 32, and that divided the alpha for blending too. The pixel shader now has a second output for the blend factor |
 | No smoke at all in other tiles | A vertex shader compares a byte of a texture with 0x3333 / 65536. The console turns a byte n into (n * 257 + (n >> 7)) / 65536, a PC into n / 255 |
 | The player's car blurred and noisy at speed | Motion blur leaves out pixels with alpha 0, and the third picture of the scene marks the cars with alpha 3, but the light shaders write 1 everywhere. `gpu.xenos.alpha_mask_texture` writes 0 there |
+| Small dark dashes on the road, in a grid of 32 pixels | The first column of the ambient occlusion was not drawn, see above |
+| Drivers flicker behind the windows | They only moved in every second frame, see 60 frames per second |
 | Shade almost black | The gamma ramp of the game, made for televisions |
 
 The first two are errors of the emulation and not of this game, so other games may have them too.
