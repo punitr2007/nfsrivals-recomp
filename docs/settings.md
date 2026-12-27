@@ -29,11 +29,12 @@ the game puts it back. During a race it takes about 40 seconds, until the game g
 | `rivals.better_graphics` | true | Some of what the PC version has, see below. `false` has the values of the console |
 | `rivals.skip_movies` | false | Skips every movie |
 | `rivals.start_in_world` | false | Loads the open world at once, without the title screen. The game loads its save on the title screen, so this always begins a new career. Use another `app.user_root` with it |
-| `rivals.skip_tutorial` | false | No choice of a side and no guides, and all of the garage is open |
+| `rivals.skip_tutorial` | false | No choice of a side and no guides, and all of the garage is open. The save does not remember this, so leave it on for that career, or the game wants the tutorial after all |
 | `rivals.time_of_day` | -1 | The hour at which the clock of the world stands still. -1 lets it run |
 | `rivals.first_race` | 1 | The race that `F7` starts first |
 | `rivals.engine_options` | | Options for the game's engine, `-Table.Field value` |
 | `rivals.script` | | Test runs with timed button presses, such as `5:start,34:a,118-200:rt` |
+| `rivals.hold_file` | | Test runs: a file with the buttons that are held at the moment, for a program that plays |
 
 Useful settings of ReXGlue, changed or added by the [patch](../sdk-patches):
 

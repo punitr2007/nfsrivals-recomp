@@ -7,12 +7,14 @@
 #include <chrono>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
 
 #include <rex/app/title_app.h>
+#include <rex/apu/audio_system.h>
 #include <rex/console_command.h>
 #include <rex/gpu/graphics_system.h>
 #include <rex/hid/input_system.h>
@@ -186,6 +188,9 @@ class RivalsSettings final : public rex::SettingOwner {
               "20 s, A at 26 s and holds the throttle from 40 to 60 s. Steps with a + count from the moment the player has a "
               "car, and the others end there. Buttons: a b x y start back up down left right lb rb lt rt skip race",
               rex::kNoSave);
+  REX_SETTING(std::string, hold_file, "",
+              "Test runs: a file with the buttons that are held at the moment, such as \"rt left\", for a program that plays",
+              rex::kNoSave);
 
   REX_COMMAND(on_road, "Said by race_hooks.cpp when the player has a car", [this](std::string_view) {
     REXHID_INFO("On the road");
@@ -220,11 +225,11 @@ class NfsRivalsApp : public rex::app::TitleApp {
     // The engine's own options, see Scripts/Game/Configure.lua in Data/initfs_Xenon.
     std::string options;
     if (const i32 rate = rivals_settings_.frame_rate.Get(); rate > 30) {
-      // With VSync on, the engine runs at half the rate of the display whatever its limits are. Two ticks for one frame
-      // keep the game at its speed down to half the rate.
+      // With VSync on, the engine runs at half the rate of the display whatever its limits are. One tick for each frame, as on
+      // the console. With two, a late frame moves the world and the camera twice as far, which looks jerky at any rate.
       options = std::format(
           "-Client.VSyncEnable 0 -RenderDevice.VsyncEnable 0 -GameTime.MaxVariableFps {0} -GameTime.MaxSimFps {0} "
-          "-GameTime.ForceSimRate {0} -GameTime.ClampTicks 2 ",
+          "-GameTime.ForceSimRate {0} -GameTime.ClampTicks 1 ",
           rate);
     }
     if (rivals_settings_.better_graphics.Get()) {
@@ -259,6 +264,7 @@ class NfsRivalsApp : public rex::app::TitleApp {
     while (RunFrame()) {
       const auto now = Clock::now();
       RunScript(script, std::chrono::duration<f64>(now - start).count());
+      HoldButtons();
       if (const bool skip = rivals_settings_.skip_movies.Get(); skip || is_skipping_) {
         is_skipping_ = skip;
         SendKey(kSkipKey, skip);
@@ -266,8 +272,9 @@ class NfsRivalsApp : public rex::app::TitleApp {
       if (now - last_report >= std::chrono::seconds(2)) {
         last_report = now;
         const rex::gpu::FrameStats stats = GetGraphics().GetFrameStats();
-        REXHID_INFO("perf: {:.0f} fps, {:.1f} ms per frame, {} frames", stats.fps, stats.frame_time_ms,
-                    stats.frame_count);
+        const rex::apu::AudioStats audio = GetAudio().GetStats();
+        REXHID_INFO("perf: {:.0f} fps, {:.1f} ms per frame, {} frames, sound {:.0f} ms late with {} gaps", stats.fps,
+                    stats.frame_time_ms, stats.frame_count, audio.latency_us / 1000.0, audio.underruns);
       }
     }
   }
@@ -298,11 +305,7 @@ class NfsRivalsApp : public rex::app::TitleApp {
     if (script.empty()) {
       return;
     }
-    // A test run gets its keys also while somebody uses another window. The keyboard needs both, focus and capture.
-    rex::InputEvent focus;
-    focus.type = rex::InputEvent::Type::kFocusGained;
-    GetInput().OnInputEvent(focus);
-    GetInput().SetInputCaptured(true);
+    TakeKeyboard();
     const bool is_on_road = rivals_settings_.is_on_road;
     if (is_on_road && road_start_ < 0.0) {
       road_start_ = seconds;
@@ -317,6 +320,34 @@ class NfsRivalsApp : public rex::app::TitleApp {
     }
   }
 
+  /** Holds the buttons that rivals.hold_file names now. */
+  void HoldButtons() {
+    const std::string path = rivals_settings_.hold_file.Get();
+    if (path.empty()) {
+      return;
+    }
+    TakeKeyboard();
+    std::ifstream file(path);
+    std::string held;
+    std::getline(file, held);
+    held = std::format(" {} ", held);
+    for (size_t i = 0; i < kScriptButtons.size(); ++i) {
+      const bool is_down = held.contains(std::format(" {} ", kScriptButtons[i].name));
+      if (is_down != held_[i]) {
+        held_[i] = is_down;
+        SendKey(kScriptButtons[i].key, is_down);
+      }
+    }
+  }
+
+  /** Lets a test run have its keys also while somebody uses another window. The keyboard needs both, focus and capture. */
+  void TakeKeyboard() {
+    rex::InputEvent focus;
+    focus.type = rex::InputEvent::Type::kFocusGained;
+    GetInput().OnInputEvent(focus);
+    GetInput().SetInputCaptured(true);
+  }
+
   void SendKey(rex::VirtualKey key, bool is_down) {
     rex::InputEvent event;
     event.type = is_down ? rex::InputEvent::Type::kKeyDown : rex::InputEvent::Type::kKeyUp;
@@ -326,6 +357,7 @@ class NfsRivalsApp : public rex::app::TitleApp {
 
   RivalsSettings rivals_settings_;
   bool is_skipping_ = false;
+  std::array<bool, kScriptButtons.size()> held_{};
   f64 road_start_ = -1.0; /**< When the player got a car, in the seconds of the script. */
 };
 

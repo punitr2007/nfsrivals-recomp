@@ -29,12 +29,12 @@ the shadows, grass and reflections of the console and some of the settings of th
 | | |
 |---|---|
 | Start, movies, menus, garage, map | Yes |
-| Open world, races against the AI, pursuits | Yes. No race was driven to its end yet |
+| Open world, races against the AI, pursuits | Yes. One race was driven from start to finish, by a test program |
 | Speed | 60 fps in menus and mostly 57 to 60 while driving, with dips to about 45 in some places and after crashes (Ryzen 5 5600H, RTX 3050 Laptop with 4 GB) |
 | Picture | 1920x1056. The game itself has black bars above and below, 12 lines each at that size |
 | Controls | Keyboard. Gamepads are supported but not tested |
-| Saving | The game writes its save. Loading it was not tested |
-| Sound | Not examined |
+| Saving | Yes. Points and objectives are back after a restart |
+| Sound | Yes, in movies, menus and races, without gaps |
 | Career as a cop, photo mode, online | Not tested |
 
 This is an early version, last tested on 27 December 2026. Reports are welcome as
@@ -132,7 +132,8 @@ picture and the speed, and why.
 
 ## What is next
 
-- Races to the end, loading a save, sound, gamepads and the career as a cop
+- Tiles of the picture that are dark for one frame, once or twice a minute
+- Gamepads and the career as a cop
 - The picture in the first seconds after `F7`
 - A phone, after the PC
 

@@ -244,6 +244,7 @@ REX_HOOK_RAW(sub_88B3D640) {
   static std::atomic<bool> is_on_road = false;
   const u32 car = REX_LOAD_U32(ctx.r3.u32 + 276);
   if (car != 0 && REX_LOAD_U32(car) != 0 && !is_on_road.exchange(true)) {
+    REXSYS_INFO("The player is at {:08X}", client_player.load());  // For test programs that read the game's memory
     (void)REX_SETTINGS().Run("rivals.on_road", "");
   }
 }

@@ -47,7 +47,10 @@ as in a crash, some tiles are dark for one or two frames.
 
 - The engine's timer has a VSync mode that measures the display and stays at half its rate, whatever its limits say.
   `-Client.VSyncEnable 0` leaves it.
-- `-GameTime.ClampTicks 2` lets the game run two ticks in one frame, so it keeps its speed down to 30 fps.
+- The world moves only in whole ticks of 1/60 s. `-GameTime.ClampTicks 2` lets the game run two of them in one frame, so it keeps its
+  speed down to 30 fps, but then the world and the camera move twice as far in every late frame. In 4 to 14 % of the frames they
+  did, and driving looked jerky at 57 fps. With 1, as on the console, every frame is one tick: no uneven steps in 5749 frames. The
+  game is a little slower instead while it does not reach 60 fps.
 - The game waited twice in each frame for data that shaders write to memory. Only two of these shaders write something that the CPU
   needs at once: a flag for the job system (EE8EFBD093EF7EC2), and blocks of streamed meshes and textures (F276F91C18B33658). The
   engine now does these two on the CPU.
@@ -105,6 +108,10 @@ The code for all of them is in [race_hooks.cpp](../project/src/race_hooks.cpp).
 
 ## Open
 
+- In 6 of 11,341 recorded frames, so once or twice a minute, a group of tiles is dark for one frame, mostly those around the car. It
+  happens with both rules for fences. This is not what late tile data looks
+  like, as it also happens on a straight road where nothing moves on the screen, and including the values of the tiles beside each one did
+  not help. In one long drive no shader was missing either.
 - Dips to about 45 fps in some places in the forest and for a moment after crashes. Probably the graphics card is at its limit there: one
   run of the same drive with `gpu.vulkan.draw_percent` at 100 stayed at 59 to 61.
 - For some seconds after `F7` the picture can be purple with a black sky, while the new place is still loading. It was not seen while
