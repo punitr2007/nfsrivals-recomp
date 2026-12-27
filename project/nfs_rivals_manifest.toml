@@ -1,0 +1,92 @@
+# For the disc with the title ID 454109C6 and the media ID 603CD4F9, whose game files are in ../extracted. The addresses are from
+# RivalsiOS (github.com/ibuhs/RivalsiOS), a port to iOS of the same disc.
+[project]
+name = "nfs_rivals"
+sdk_version = "0.15.0"
+game_root = "../extracted"
+
+# The program on the disc only loads the others.
+[entrypoint]
+file_path = "../extracted/default.xex"
+out_directory_path = "generated/default"
+
+# The splash screen
+[[modules]]
+file_path = "../extracted/race.splash.xex"
+guest_path = 'game:\race.splash.xex'
+project_name = "nfs_rivals_splash"
+out_directory_path = "generated/splash"
+setjmp_address = 0x88628A10
+longjmp_address = 0x886285D0
+
+# The engine and the game
+[[modules]]
+file_path = "../extracted/race.main.xex"
+guest_path = 'game:\race.main.xex'
+project_name = "nfs_rivals_main"
+out_directory_path = "generated/main"
+# Without this the table lies over engine.buildinfo.xex, which is at 0x8B000000.
+function_table_base = 0x8C000000
+# Lua leaves its functions with these after an error.
+setjmp_address = 0x88FBE4A0
+longjmp_address = 0x88FBE770
+
+# race_hooks.cpp has the functions for all of these. The first five are the places where jobs are taken from a pool and put back.
+[[modules.midasm_hook]]
+address = 0x88A2AE28
+name = "LockJobPool"
+registers = ["r3"]
+
+[[modules.midasm_hook]]
+address = 0x88A2AE40
+name = "UnlockJobPool"
+registers = ["r3"]
+
+[[modules.midasm_hook]]
+address = 0x88A2AE48
+name = "LockJobPool"
+registers = ["r3"]
+
+[[modules.midasm_hook]]
+address = 0x88A2AE68
+name = "UnlockJobPool"
+registers = ["r3"]
+
+[[modules.midasm_hook]]
+address = 0x88A2AE84
+name = "UnlockJobPool"
+registers = ["r3"]
+
+# A job that is done, but whose callback another thread has cleared already
+[[modules.midasm_hook]]
+address = 0x88A2BD60
+name = "IsNull"
+registers = ["ctr"]
+jump_address_on_true = 0x88A2BD88
+
+# A material without its own parameters takes the default ones
+[[modules.midasm_hook]]
+address = 0x889D7EE4
+name = "IsNull"
+registers = ["r10"]
+jump_address_on_true = 0x889D7EF4
+
+# A pass for a view that is gone draws nothing
+[[modules.midasm_hook]]
+address = 0x889B3BE0
+name = "HasNoRenderContext"
+registers = ["r22"]
+jump_address_on_true = 0x889B70A8
+
+# An entry of the draw list without a resource counts as the end of the list
+[[modules.midasm_hook]]
+address = 0x889B639C
+name = "IsNull"
+registers = ["r7"]
+jump_address_on_true = 0x889B62F8
+
+[[modules]]
+file_path = "../extracted/engine.buildinfo.xex"
+guest_path = 'game:\engine.buildinfo.xex'
+project_name = "nfs_rivals_buildinfo"
+out_directory_path = "generated/buildinfo"

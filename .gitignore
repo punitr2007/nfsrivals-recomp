@@ -1,0 +1,22 @@
+# Game data and anything derived from it: never commit these.
+/extracted/
+/user/
+/quick/
+*.iso
+*.xex
+*.xexp
+*.sb
+*.toc
+*.cas
+*.pe
+*.xsh
+*.xpso
+project/generated/
+
+# Third party and build output
+/rexglue-sdk/
+project/out/
+*.dll
+*.exe
+*.log
+*.rdc
