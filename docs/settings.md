@@ -27,12 +27,13 @@ the game puts it back. During a race it takes about 40 seconds, until the game g
 |---|---|---|
 | `rivals.frame_rate` | 60 | 60, or 30 as on the console |
 | `rivals.better_graphics` | true | Some of what the PC version has, see below. `false` has the values of the console |
+| `rivals.particle_shade_light` | 0.3 | Part of the sun that dust, stones and smoke get in the shade. 0 as on the console, where they are black there |
 | `rivals.skip_movies` | false | Skips every movie |
 | `rivals.start_in_world` | false | Loads the open world at once, without the title screen. The game loads its save on the title screen, so this always begins a new career. Use another `app.user_root` with it |
 | `rivals.skip_tutorial` | false | No choice of a side and no guides, and all of the garage is open. The save does not remember this, so leave it on for that career, or the game wants the tutorial after all |
 | `rivals.time_of_day` | -1 | The hour at which the clock of the world stands still. -1 lets it run |
 | `rivals.first_race` | 1 | The race that `F7` starts first |
-| `rivals.engine_options` | | Options for the game's engine, `-Table.Field value` |
+| `rivals.engine_options` | | Options for the game's engine, `-Table.Field value`. `-WorldRender.SkyRadiosityConvolveScale 1` makes all shade brighter, which the consoles cut to 0.33 |
 | `rivals.script` | | Test runs with timed button presses, such as `5:start,34:a,118-200:rt` |
 | `rivals.hold_file` | | Test runs: a file with the buttons that are held at the moment, for a program that plays |
 | `rivals.place` | | Test runs: puts the car at a place, `X Y Z FORWARD_X FORWARD_Z`. A line `at` and such a place in the `hold_file` does the same |

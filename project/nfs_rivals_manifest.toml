@@ -85,6 +85,12 @@ name = "IsNull"
 registers = ["r7"]
 jump_address_on_true = 0x889B62F8
 
+# A corner of a particle with the light that it always has and the light of the sun, before the two are packed into its vertex
+[[modules.midasm_hook]]
+address = 0x88545AD0
+name = "LightShadedParticle"
+registers = ["v9", "v8"]
+
 [[modules]]
 file_path = "../extracted/engine.buildinfo.xex"
 guest_path = 'game:\engine.buildinfo.xex'

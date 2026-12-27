@@ -9,6 +9,7 @@
 #include <iterator>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -125,6 +126,30 @@ REX_HOOK_RAW(sub_88FE23E8) {
     _mm_pause();
   }
   __imp__sub_88FE23E8(ctx, base);
+}
+
+// The vertex shader of particles makes light + sun * shadow of these two. In the shade only the light of the sky is left, and the dust of
+// this game is dark brown, so it was black, and the stones in it were black squares on the road. Real dust scatters the light of the sun
+// also into its shade. So a part of the sun is always there: nothing changes in the sun, and nothing glows at night.
+namespace {
+
+std::atomic<f32> particle_shade_light = 0.0f;
+
+/** Reads a setting of this program as a number, or gives another one if there is no such setting. */
+f32 ReadSetting(std::string_view name, f32 otherwise) {
+  const auto setting = REX_SETTINGS().Find(name);
+  return setting ? std::strtof((*setting)->GetText().c_str(), nullptr) : otherwise;
+}
+
+}  // namespace
+
+void LightShadedParticle(PPCVRegister& light, PPCVRegister& sun) {
+  const f32 part = particle_shade_light;
+  // Vectors are stored backwards, so the first one is W, which is no color.
+  for (size_t i = 1; i < 4; ++i) {
+    light.f32[i] += part * sun.f32[i];
+    sun.f32[i] -= part * sun.f32[i];
+  }
 }
 
 // F7 brings the player to the start of the next race of the map and starts it with the AI racers.
@@ -304,6 +329,7 @@ REX_HOOK_RAW(sub_883746C0) {
     }
   }
   was_down = is_down;
+  particle_shade_light = ReadSetting("rivals.particle_shade_light", 0.0f);
   static std::string last_place;
   if (const auto setting = REX_SETTINGS().Find("rivals.place"); setting && client_player != 0) {
     if (std::string text = (*setting)->GetText(); text != last_place) {

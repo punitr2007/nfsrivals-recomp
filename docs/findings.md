@@ -29,9 +29,9 @@ copied (`gpu.xenos.readback_list`):
 |---|---|---|
 | `37:64x22m`, `6:64x22m` | Range of the depth, and flags, for 40x22 tiles of the screen. They choose the light shader of each tile, with 0 to 3 shadow maps | `sub_88FB7350` |
 | `32:32x1` | Mean brightness, for the exposure | `sub_8891F0E0` |
-| `6:64x1` | Not known | `sub_889AD410` |
+| `6:64x1` | The average color of the sky in one pixel, for the light of particles | `sub_889AD410` |
 | `6:64x64w` | Where grass and bushes grow, 4 pictures for each cell of the ground | `sub_88961E88` |
-| `A05F32461906C0B0` | Export of the light of particles | `sub_888E4E60` |
+| `A05F32461906C0B0` | Export of which lamps shine on each of the 40x22 parts of the screen | `sub_888E4E60` |
 
 If something is missing or wrong in another recompiled game, this is worth a check. The list was found with a test build that takes
 away the read access to every page of guest memory that the GPU has written, logs the function that then fails to read it, and gives the
@@ -97,6 +97,18 @@ console, which costs far less than ReXGlue's own `resolution_scale`. Shaders tha
 
 The first two are errors of the emulation and not of this game, so other games may have them too.
 
+### Black dust in the shade
+
+This one is no error of the emulation. The vertex shader of particles makes `light + sun * shadow`, and the processor writes both colors into
+each vertex. The numbers there are exactly what the game's data give: in the shade of a bridge 0.007 for dust, next to a road with 0.08 to
+0.13. The color of the dust is a dark brown, and the consoles cut the light of the sky to a third
+(`WorldRender.SkyRadiosityConvolveScale 0.33` in the block for PS3 and Xbox 360 of `Scripts/Game.cfg`, the engine's default is 1). So dust was
+black smoke in the shade, and the stones in it were black squares behind the car.
+
+`rivals.particle_shade_light` leaves a part of the sun to particles in the shade, as real dust scatters light: `light + sun * (part + (1 - part) *
+shadow)`. In the sun nothing changes, and at night nothing glows. Simply more light of the sky for all particles was tried first: white tire
+smoke and clouds then shine at night.
+
 ## Functions of the game
 
 The code for all of them is in [race_hooks.cpp](../project/src/race_hooks.cpp).
@@ -104,6 +116,7 @@ The code for all of them is in [race_hooks.cpp](../project/src/race_hooks.cpp).
 | Function | What it does |
 |---|---|
 | `sub_883746C0` | One turn of the main loop |
+| `sub_88541CB8` | Writes the vertices of particles. At 0x88545AD0 it has the two colors of a corner |
 | `sub_886E8600` | Waits until the next frame is due |
 | `sub_88808CA8` | Whether a movie is over |
 | `sub_88A7D318` | Puts a car at a place |

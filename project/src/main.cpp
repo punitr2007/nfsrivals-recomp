@@ -63,8 +63,8 @@ constexpr auto kTitleSettings = std::to_array<TitleSetting>({
     {"gpu.vulkan.draw_percent", "150"},
     // The motion blur leaves out what has alpha 0. The third scene picture marks the cars, but no shader makes use of that.
     {"gpu.xenos.alpha_mask_texture", "3"},
-    // Depth and flags of the 40x22 parts of the screen, which choose the shadows; the brightness; the sky's light; where
-    // grass grows; and the light of particles. The game reads the one for grass only once, so that one has to be exact.
+    // Depth and flags of the 40x22 parts of the screen, which choose the shadows; the brightness; the sky's average color; where
+    // grass grows; and the lamps of each part. The game reads the one for grass only once, so that one has to be exact.
     {"gpu.xenos.readback_list", "37:64x22m 6:64x22m 32:32x1 6:64x1 6:64x64w A05F32461906C0B0"},
     {"hid.drivers", "sdl3,xinput"},
     // The keyboard and every pad play together as the first player.
@@ -174,6 +174,9 @@ class RivalsSettings final : public rex::SettingOwner {
   REX_SETTING(bool, better_graphics, true,
               "Finer ground and reflections, softer shadows, and grass, decals and lamps farther away than on the console",
               rex::kRequiresRestart);
+  REX_SETTING(f64, particle_shade_light, 0.3,
+              "Part of the sun that dust, stones and smoke get in the shade. 0 as on the console, where they are black there",
+              rex::Range{0.0, 1.0});
   REX_SETTING(bool, skip_movies, false, "Skip every movie. Off plays them, and F6 skips the one that plays");
   REX_SETTING(bool, start_in_world, false,
               "Start in the open world, without the title screen and the first intro movie", rex::kRequiresRestart);
