@@ -105,7 +105,8 @@ The code for all of them is in [race_hooks.cpp](../project/src/race_hooks.cpp).
 
 ## Open
 
-- Dips to about 45 fps in some places in the forest and for a moment after crashes. The cause is not known.
+- Dips to about 45 fps in some places in the forest and for a moment after crashes. Probably the graphics card is at its limit there: one
+  run of the same drive with `gpu.vulkan.draw_percent` at 100 stayed at 59 to 61.
 - For some seconds after `F7` the picture can be purple with a black sky, while the new place is still loading. It was not seen while
   driving.
 - `F7` knows the 55 races, not the time trials, interceptor starts and hot pursuits.
