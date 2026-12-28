@@ -60,6 +60,23 @@ as in a crash, some tiles are dark for one or two frames.
 - Direct3D waits for the GPU in a loop that rests with the instruction `db16cyc`. Recompiled code has nothing in its place, so the
   loop kept a whole processor core busy. A hook on `sub_88FE23E8` brings the rest back.
 
+## Less work for the engine's thread
+
+At the slowest place, the hideout, the graphics card was only 71 to 85 % busy. The limit was the one thread of the engine that turns
+the console's commands into Vulkan. Samples of its call stack showed three things that did nothing useful. Without them, the same drive
+went from 50 to 54 fps.
+
+- **Memory that did not change.** `gpu.xenos.clear_memory_page_state` forgets in every frame what is already on the graphics card, so
+  the engine copied and compared all 4,700 pages of a frame, 19 MB, and 96 % of them were the same. It is a net for writes that the
+  engine does not see. To find out whether this game needs it, a test build compared 3,000 pages that counted as unchanged with the
+  game's memory in every frame. It found a few that were wrong, all of them blocks of vertices or indices of at most 1 KB: small moves by
+  F276F91C18B33658 (see above), which the engine took for signals to jobs, so its own watch never heard of them. With that corrected, 85
+  million comparisons on the start grids of all 55 races found nothing any more, and the net is off.
+- **A ring that ran empty.** Copies for the CPU go through a ring of 8 MB. Each time it came around, about every 14 frames, the thread
+  waited until the graphics card had nothing left to do. Now it waits only for a copy that is really in the way.
+- **Asking whether the GPU is done.** `vkWaitForFences` with no time to wait goes into the kernel with Nvidia's driver, and that happened
+  at every copy. `vkGetFenceStatus` does not.
+
 ## Less work for the GPU
 
 - The reflections on the cars are a cube map that the game renders and filters face by face and level by level. After each of the 36

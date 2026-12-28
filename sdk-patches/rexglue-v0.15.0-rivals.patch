@@ -855,10 +855,14 @@ index ce26b833..7ba9a85a 100644
    pkg_check_modules(X11_XCB REQUIRED x11-xcb)
    pkg_check_modules(WAYLAND REQUIRED wayland-client)
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index f37f346f..f93668d4 100644
+index f37f346f..ff59c22d 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -28,6 +28,8 @@
+@@ -25,9 +25,12 @@
+ #include <rex/platform/perf.h>
+ #include <rex/logging/log_category.h>
+ #include <rex/chrono.h>
++#include "gpu/xenos/exported_words.h"
  #include "gpu/xenos/command_processor.h"
  #include "gpu/xenos/xenos_graphics_driver_base.h"
  #include "gpu/xenos/physical_memory.h"
@@ -867,17 +871,14 @@ index f37f346f..f93668d4 100644
  #include "gpu/xenos/xenos_counters.h"
  #include <rex/xenos/texture.h>
  #include "gpu/xenos/sampler_info.h"
-@@ -75,6 +77,64 @@ void StoreRelease(IPhysicalMemory& memory, u32 address, u32 value) {
+@@ -75,6 +78,61 @@ void StoreRelease(IPhysicalMemory& memory, u32 address, u32 value) {
    StoreReleaseHost(memory, address, rex::byte_swap(value));
  }
  
 +/** Collects the words that a vertex exports to memory. Handles only four integers of 8 or 16 bits. */
 +class MemExportSink final : public ShaderInterpreter::ExportSink {
 + public:
-+  struct Word {
-+    u32 address;
-+    u32 value;
-+  };
++  using Word = ExportedWord;
 +
 +  void Export(ucode::ExportRegister export_register, const f32* value, u32 value_mask) override {
 +    if (export_register < ucode::ExportRegister::kExportAddress ||
@@ -932,7 +933,7 @@ index f37f346f..f93668d4 100644
  u32 LoadAcquire(IPhysicalMemory& memory, u32 address) {
    auto value = memory.LoadAcquire32(address & kPhysicalAddressMask);
    return value ? rex::byte_swap(*value) : 0;
-@@ -106,6 +166,7 @@ const RegisterRunMasks& GetRegisterRunMasks() {
+@@ -106,6 +164,7 @@ const RegisterRunMasks& GetRegisterRunMasks() {
          {xenos::Register::SCRATCH_REG0, xenos::Register::SCRATCH_REG7},
          {xenos::Register::COHER_STATUS_HOST, xenos::Register::COHER_STATUS_HOST},
          {xenos::Register::DC_LUT_RW_INDEX, xenos::Register::DC_LUT_30_COLOR},
@@ -940,7 +941,7 @@ index f37f346f..f93668d4 100644
          {xenos::Register::SHADER_CONSTANT_000_X, xenos::Register::SHADER_CONSTANT_511_W},
          {xenos::Register::SHADER_CONSTANT_FETCH_00_0, xenos::Register::SHADER_CONSTANT_FETCH_31_5},
          {xenos::Register::SHADER_CONSTANT_BOOL_000_031, xenos::Register::SHADER_CONSTANT_LOOP_31},
-@@ -312,6 +373,12 @@ bool CommandProcessor::IsReadbackMemexportEnabled() const {
+@@ -312,6 +371,12 @@ bool CommandProcessor::IsReadbackMemexportEnabled() const {
    return GetXenosSettings().readback_memexport.Get();
  }
  
@@ -953,7 +954,7 @@ index f37f346f..f93668d4 100644
  const XenosSettings& CommandProcessor::GetXenosSettings() const {
    return *graphics_system_;
  }
-@@ -325,6 +392,10 @@ void CommandProcessor::SetDesiredSwapPostEffect(SwapPostEffect swap_post_effect)
+@@ -325,6 +390,10 @@ void CommandProcessor::SetDesiredSwapPostEffect(SwapPostEffect swap_post_effect)
  }
  
  void CommandProcessor::WorkerThreadMain() {
@@ -964,7 +965,7 @@ index f37f346f..f93668d4 100644
    if (!SetupContext()) {
      REXGPU_FATAL("Unable to setup command processor internal state");
    }
-@@ -334,6 +405,9 @@ void CommandProcessor::WorkerThreadMain() {
+@@ -334,6 +403,9 @@ void CommandProcessor::WorkerThreadMain() {
  
      u32 write_ptr_index = write_ptr_index_.load();
      if (write_ptr_index == 0xBAADF00D || read_ptr_index_ == write_ptr_index) {
@@ -974,7 +975,7 @@ index f37f346f..f93668d4 100644
        REX_PROFILE_SCOPE_TEXT("gpu", "rex::gpu::CommandProcessor::Stall");
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
        const u64 idle_start = rex::Clock::GetHostTickCount();
-@@ -377,8 +451,11 @@ bool CommandProcessor::SetupContext() {
+@@ -377,8 +449,11 @@ bool CommandProcessor::SetupContext() {
  void CommandProcessor::ShutdownContext() {}
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
@@ -987,7 +988,7 @@ index f37f346f..f93668d4 100644
      read_ptr_published_ = 0;
      primary_buffer_ptr_ = ptr;
      primary_buffer_size_ = static_cast<u32>(1) << (size_log2 + 3);
-@@ -427,6 +504,15 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
+@@ -427,6 +502,15 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
      return;
    }
  
@@ -1003,7 +1004,7 @@ index f37f346f..f93668d4 100644
    // Volatile for the WAIT_REG_MEM loop.
    const_cast<volatile u32&>(regs.values[index]) = value;
    if (!IsKnownRegister(index)) [[unlikely]] {
-@@ -458,7 +544,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
+@@ -458,7 +542,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
          auto gamma_ramp_rw_index = regs.Get<xenos::reg::DC_LUT_RW_INDEX>();
          // DC_LUT_SEQ_COLOR is ordered red, green, blue but the write enable mask blue, green, red.
          bool write_gamma_ramp_component =
@@ -1012,7 +1013,7 @@ index f37f346f..f93668d4 100644
               (UINT32_C(1) << (2 - gamma_ramp_rw_component_))) != 0;
          if (write_gamma_ramp_component) {
            xenos::reg::DC_LUT_30_COLOR& gamma_ramp_entry =
-@@ -498,7 +584,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
+@@ -498,7 +582,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
          // Bit 7 of the index is ignored for PWL.
          u32 gamma_ramp_rw_index_pwl = gamma_ramp_rw_index.rw_index & 0x7F;
          bool write_gamma_ramp_component =
@@ -1021,7 +1022,7 @@ index f37f346f..f93668d4 100644
               (UINT32_C(1) << (2 - gamma_ramp_rw_component_))) != 0;
          if (write_gamma_ramp_component) {
            xenos::reg::DC_LUT_PWL_DATA& gamma_ramp_entry =
-@@ -525,7 +611,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
+@@ -525,7 +609,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
          REX_ASSERT((regs[std::to_underlying(xenos::Register::DC_LUT_RW_MODE)] & 0b1) == 0);
          auto gamma_ramp_rw_index = regs.Get<xenos::reg::DC_LUT_RW_INDEX>();
          u32 gamma_ramp_write_enable_mask =
@@ -1030,7 +1031,7 @@ index f37f346f..f93668d4 100644
          if (gamma_ramp_write_enable_mask) {
            xenos::reg::DC_LUT_30_COLOR& gamma_ramp_entry =
                gamma_ramp_256_entry_table_[gamma_ramp_rw_index.rw_index];
-@@ -985,6 +1071,81 @@ bool CommandProcessor::ExecutePacketType3_ME_INIT(memory::RingBuffer* reader,
+@@ -985,6 +1069,79 @@ bool CommandProcessor::ExecutePacketType3_ME_INIT(memory::RingBuffer* reader,
    return true;
  }
  
@@ -1068,11 +1069,9 @@ index f37f346f..f93668d4 100644
 +        return false;
 +      }
 +    }
-+    for (const MemExportSink::Word& word : sink.GetWords()) {
-+      // Not after what the GPU still does, as jobs of the same frame wait for it: 40 instead of 60 fps in Rivals. They take
-+      // the readbacks of the frame before.
-+      StoreRelease(physical_memory_, word.address, word.value);
-+    }
++    // Not after what the GPU still does, as jobs of the same frame wait for it: 40 instead of 60 fps in Rivals. They take
++    // the readbacks of the frame before.
++    WriteExportedWords(physical_memory_, sink.GetWords());
 +    return true;
 +  }
 +
@@ -1112,7 +1111,7 @@ index f37f346f..f93668d4 100644
  bool CommandProcessor::ExecutePacketType3_NOP(memory::RingBuffer* reader,
                                                [[maybe_unused]] u32 packet, u32 count) {
    reader->AdvanceRead(count * sizeof(u32));
-@@ -1124,6 +1285,10 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reade
+@@ -1124,6 +1281,10 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reade
          break;
      }
      if (!matched) {
@@ -1123,7 +1122,7 @@ index f37f346f..f93668d4 100644
        // The guest may wait for ring space before it writes what this packet waits on. A wait in an
        // indirect buffer publishes only up to the primary packet that started the buffer.
        if (attempts == 0 && primary_reader_ != nullptr) {
-@@ -1290,7 +1455,7 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_SHD(memory::RingBuffer* re
+@@ -1290,7 +1451,7 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_SHD(memory::RingBuffer* re
    auto endianness = static_cast<xenos::Endian>(address & 0x3);
    address &= ~0x3;
    data_value = GPUSwap(data_value, endianness);
@@ -1607,6 +1606,57 @@ index 8a367f4a..1abccd74 100644
    HostViewport viewport_{};
    bool valid_ = false;
  };
+diff --git a/src/gpu/xenos/exported_words.h b/src/gpu/xenos/exported_words.h
+new file mode 100644
+index 00000000..104fbe4d
+--- /dev/null
++++ b/src/gpu/xenos/exported_words.h
+@@ -0,0 +1,45 @@
++/**
++ * @file        gpu/xenos/exported_words.h
++ * @brief       Writes what a vertex shader exports, when the CPU runs it, to guest memory
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <span>
++#include <vector>
++
++#include <rex/guest.h>
++#include <rex/types.h>
++#include "gpu/xenos/physical_memory.h"
++
++namespace rex::gpu {
++
++struct ExportedWord {
++  u32 address;
++  u32 value;  ///< As it lies in guest memory, so not swapped
++};
++
++/**
++ * Words in a row are data for later draws, such as a few vertices that a title moves, so the write listeners have to know: the
++ * copy of the page on the host GPU is old then. A word alone is a signal for a thread of the title. It is stored as one.
++ */
++inline void WriteExportedWords(IPhysicalMemory& memory, std::span<const ExportedWord> words) {
++  std::vector<u32> block;
++  for (size_t i = 0; i < words.size();) {
++    const u32 address = words[i].address;
++    block.clear();
++    do {
++      block.push_back(words[i++].value);
++    } while (i < words.size() && words[i].address == address + block.size() * sizeof(u32));
++    if (block.size() == 1) {
++      (void)memory.StoreRelease32(address & kPhysicalAddressMask, rex::byte_swap(block.front()));
++    } else {
++      (void)memory.CopyToPhysical(address & kPhysicalAddressMask, std::as_bytes(std::span(block)));
++    }
++  }
++}
++
++}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/host/presenter.cpp b/src/gpu/xenos/host/presenter.cpp
 index bbe01cfc..65b6e9e3 100644
 --- a/src/gpu/xenos/host/presenter.cpp
@@ -4352,7 +4402,7 @@ index dd153091..e4758d36 100644
    IPhysicalWriteWatch& write_watch_;
  
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 65ec4346..2fd40897 100644
+index 65ec4346..2d138eb6 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -10,6 +10,8 @@
@@ -4670,7 +4720,7 @@ index 65ec4346..2fd40897 100644
    if (IsReadbackMemexportEnabled() && !memexport_ranges_.empty()) {
      u32 memexport_total_size = 0;
      for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
-@@ -4130,7 +4295,92 @@ bool VulkanCommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size)
+@@ -4130,7 +4295,98 @@ bool VulkanCommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size)
    return true;
  }
  
@@ -4694,11 +4744,17 @@ index 65ec4346..2fd40897 100644
 +    return true;
 +  }
 +  if (readback_ring_position_ + length > kReadbackRingSize) {
-+    // Nothing may still wait at the start. It takes several frames to get around, so this does not block.
-+    while (std::ranges::any_of(gpu_writes_, [](const GPUWrite& write) { return write.length != 0; })) {
-+      DeliverGPUWrites(true);
-+    }
 +    readback_ring_position_ = 0;
++  }
++  // Only for what is still there from the last time around, or the GPU would run empty each time.
++  const auto is_in_the_way = [&](const GPUWrite& write) {
++    return write.length != 0 && write.ring_offset_or_fence < readback_ring_position_ + length &&
++           readback_ring_position_ < write.ring_offset_or_fence + write.length;
++  };
++  if (std::ranges::any_of(gpu_writes_, is_in_the_way)) {
++    do {
++      DeliverGPUWrites(true);
++    } while (std::ranges::any_of(gpu_writes_, is_in_the_way));
 +    if (!BeginSubmission(true)) {
 +      return false;
 +    }
@@ -4763,7 +4819,7 @@ index 65ec4346..2fd40897 100644
    REX_PROFILE_SCOPE("gpu");
  
    if (!BeginSubmission(true)) {
-@@ -4140,9 +4390,19 @@ bool VulkanCommandProcessor::IssueCopy() {
+@@ -4140,9 +4396,19 @@ bool VulkanCommandProcessor::IssueCopy() {
    ReadbackResolveMode readback_mode =
        GetReadbackResolveMode(GetVulkanSettings().readback_resolve.Get());
    if (readback_mode == ReadbackResolveMode::kDisabled) {
@@ -4785,7 +4841,7 @@ index 65ec4346..2fd40897 100644
    }
  
    return IssueCopyReadbackResolvePath();
-@@ -4154,7 +4414,7 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
+@@ -4154,7 +4420,7 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
    const VkDevice device = vulkan_device->GetDevice();
  
    u32 written_address, written_length;
@@ -4794,7 +4850,7 @@ index 65ec4346..2fd40897 100644
                                       written_address, written_length)) {
      return false;
    }
-@@ -4724,13 +4984,9 @@ u64 VulkanCommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
+@@ -4724,13 +4990,9 @@ u64 VulkanCommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
    if (samples == 0 || !texture_cache_) {
      return samples;
    }
@@ -4811,7 +4867,7 @@ index 65ec4346..2fd40897 100644
  }
  
  void VulkanCommandProcessor::WriteGuestOcclusionResult(u32 sample_count_address, u64 samples) {
-@@ -4748,6 +5004,13 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+@@ -4748,6 +5010,13 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
    if (device_lost_) {
      return;
    }
@@ -4825,7 +4881,7 @@ index 65ec4346..2fd40897 100644
  
    if (await_submission >= GetCurrentSubmission()) {
      if (submission_open_) {
-@@ -4763,6 +5026,20 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+@@ -4763,6 +5032,20 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
  
    size_t fences_total = submissions_in_flight_fences_.size();
    size_t fences_awaited = 0;
@@ -4846,7 +4902,18 @@ index 65ec4346..2fd40897 100644
    if (await_submission > submission_completed_) {
      // Waiting on many fences in one call fails on some drivers, so wait in chunks.
      constexpr size_t kFenceWaitChunkSize = 32;
-@@ -4855,11 +5132,11 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+@@ -4812,8 +5095,8 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+   }
+   // Checked in order because submissions may execute out of order but are serialized here.
+   while (fences_awaited < fences_total) {
+-    VkResult fence_status =
+-        dfn.vkWaitForFences(device, 1, &submissions_in_flight_fences_[fences_awaited], VK_TRUE, 0);
++    // Often asked. A wait for no time does the same, but goes into the kernel with Nvidia's driver.
++    VkResult fence_status = dfn.vkGetFenceStatus(device, submissions_in_flight_fences_[fences_awaited]);
+     if (fence_status != VK_SUCCESS) {
+       if (fence_status == VK_ERROR_DEVICE_LOST) {
+         device_lost_ = true;
+@@ -4855,11 +5138,11 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
    }
  
    while (!command_buffers_submitted_.empty()) {
@@ -4860,7 +4927,7 @@ index 65ec4346..2fd40897 100644
      command_buffers_submitted_.pop_front();
    }
  
-@@ -4980,6 +5257,10 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
+@@ -4980,6 +5263,10 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
            (UINT32_C(1) << SPIRVShaderTranslator::kDescriptorSetTexturesPixel));
      kept_texture_descriptors_[0].Invalidate();
      kept_texture_descriptors_[1].Invalidate();
@@ -4871,7 +4938,7 @@ index 65ec4346..2fd40897 100644
  
      primitive_processor_->BeginSubmission();
  
-@@ -5085,29 +5366,29 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5085,29 +5372,29 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
        semaphores_free_.push_back(semaphore);
      }
      if (command_buffers_writable_.empty()) {
@@ -4907,7 +4974,7 @@ index 65ec4346..2fd40897 100644
      }
    }
  
-@@ -5188,69 +5469,37 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5188,69 +5475,37 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
      SubmitBarriers(true);
  
      REX_ASSERT(!command_buffers_writable_.empty());
@@ -5005,7 +5072,7 @@ index 65ec4346..2fd40897 100644
          device_lost_ = true;
          if (graphics_system_) {
            graphics_system_->OnHostGPULossFromAnyThread(true);
-@@ -5265,10 +5514,11 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5265,10 +5520,11 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
        submissions_in_flight_semaphores_.emplace_back(submission_current, semaphore);
      }
      current_submission_wait_semaphores_.clear();
@@ -5020,7 +5087,7 @@ index 65ec4346..2fd40897 100644
  
      submission_open_ = false;
    }
-@@ -5295,8 +5545,8 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5295,8 +5551,8 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
        }
  
        REX_ASSERT(command_buffers_submitted_.empty());
@@ -5031,7 +5098,7 @@ index 65ec4346..2fd40897 100644
        }
        command_buffers_writable_.clear();
  
-@@ -5319,6 +5569,64 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5319,6 +5575,64 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
    return true;
  }
  
@@ -5096,7 +5163,7 @@ index 65ec4346..2fd40897 100644
  void VulkanCommandProcessor::ClearTransientDescriptorPools() {
    texture_transient_descriptor_sets_free_.clear();
    texture_transient_descriptor_sets_used_.clear();
-@@ -5486,12 +5794,13 @@ void VulkanCommandProcessor::DestroySwapFXAASourceImage() {
+@@ -5486,12 +5800,13 @@ void VulkanCommandProcessor::DestroySwapFXAASourceImage() {
  
  void VulkanCommandProcessor::UpdateDynamicState(
      const draw_state::HostViewport& viewport_info, bool primitive_polygonal,
@@ -5113,7 +5180,7 @@ index 65ec4346..2fd40897 100644
  
    // Window parameters follow r200UpdateWindow in Mesa's r200_state.c.
  
-@@ -5501,6 +5810,12 @@ void VulkanCommandProcessor::UpdateDynamicState(
+@@ -5501,6 +5816,12 @@ void VulkanCommandProcessor::UpdateDynamicState(
      viewport.y = static_cast<f32>(viewport_info.xy_offset[1]);
      viewport.width = static_cast<f32>(viewport_info.xy_extent[0]);
      viewport.height = static_cast<f32>(viewport_info.xy_extent[1]);
@@ -5126,7 +5193,7 @@ index 65ec4346..2fd40897 100644
    } else {
      // Vulkan viewport width must be above 0, so an empty viewport moves outside the framebuffer.
      viewport.x = -1.0f;
-@@ -5514,15 +5829,25 @@ void VulkanCommandProcessor::UpdateDynamicState(
+@@ -5514,15 +5835,25 @@ void VulkanCommandProcessor::UpdateDynamicState(
  
    draw_state::Scissor scissor;
    draw_state::GetScissor(regs, scissor);
@@ -5156,7 +5223,7 @@ index 65ec4346..2fd40897 100644
    SetScissor(scissor_rect);
  
    if (render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets) {
-@@ -5534,9 +5859,19 @@ void VulkanCommandProcessor::UpdateDynamicState(
+@@ -5534,9 +5865,19 @@ void VulkanCommandProcessor::UpdateDynamicState(
              ? draw_state::kD3D10PolygonOffsetFactorUnorm24
              : draw_state::kD3D10PolygonOffsetFactorFloat24;
      // Non square resolution scaling takes the max scale, as extra bias beats Z fighting.
@@ -5179,7 +5246,7 @@ index 65ec4346..2fd40897 100644
      // Compares the bit patterns so NaN does not invalidate on every draw.
      dynamic_depth_bias_update_needed_ |= std::bit_cast<u32>(dynamic_depth_bias_constant_factor_) !=
                                           std::bit_cast<u32>(depth_bias_constant_factor);
-@@ -6006,7 +6341,9 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+@@ -6006,7 +6347,9 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
          ((color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16 &&
            !render_target_cache_->IsFixedRG16TruncatedToMinus1To1()) ||
           (color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
@@ -8137,6 +8204,59 @@ index febd5c3b..cbc1ae08 100644
    if (got) {
      s.Process(event);
      while (SDL_PollEvent(&event)) {
+diff --git a/tests/unit/CMakeLists.txt b/tests/unit/CMakeLists.txt
+index 391f02b2..fb02acc0 100644
+--- a/tests/unit/CMakeLists.txt
++++ b/tests/unit/CMakeLists.txt
+@@ -26,6 +26,7 @@ add_executable(
+   base/file_mapping_test.cpp
+   base/bit_cast_copy_test.cpp
+   gpu/null_command_processor_test.cpp
++  gpu/exported_words_test.cpp
+   gpu/fence_endianness_test.cpp
+   gpu/graphics_system_test.cpp
+   gpu/packet_header_test.cpp
+diff --git a/tests/unit/gpu/exported_words_test.cpp b/tests/unit/gpu/exported_words_test.cpp
+new file mode 100644
+index 00000000..002d4642
+--- /dev/null
++++ b/tests/unit/gpu/exported_words_test.cpp
+@@ -0,0 +1,35 @@
++/**
++ * @file        tests/unit/gpu/exported_words_test.cpp
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include "rex_test.h"
++
++#include <vector>
++
++#include "fake_title_context.h"
++#include "gpu/xenos/exported_words.h"
++#include "test_memory.h"
++
++REX_TEST_CASE("exported words in a row are copied and a word alone is stored", "[gpu]") {
++  rex::test::ReleaseTestMemory();
++  auto& memory = rex::test::GetTestMemory();
++  rex::test::FakeTitleContext title(memory);
++  const rex::u32 physical = memory.GetPhysicalAddress(memory.SystemHeapAlloc(0x1000, 0x1000, rex::kernel::kSystemHeapPhysical));
++
++  // Three words in a row, one alone, and two in a row again right after another block
++  const std::vector<rex::gpu::ExportedWord> words = {{physical, 0x11223344},         {physical + 4, 0x55667788},
++                                                     {physical + 8, 0x99AABBCC},     {physical + 0x40, 0x01020304},
++                                                     {physical + 0x80, 0xDEADBEEF}, {physical + 0x84, 0x0BADF00D}};
++  rex::gpu::WriteExportedWords(title, words);
++
++  for (const auto& word : words) {
++    CHECK(*memory.TranslatePhysical<const rex::u32*>(word.address) == word.value);
++  }
++  // CopyToPhysical tells the listeners, a store does not.
++  REQUIRE(title.GetStores().size() == 1);
++  CHECK(title.GetStores().front().address == physical + 0x40);
++  rex::test::ReleaseTestMemory();
++}
 diff --git a/tests/unit/gpu/render_target_cache_test.cpp b/tests/unit/gpu/render_target_cache_test.cpp
 index f7e41320..123be55b 100644
 --- a/tests/unit/gpu/render_target_cache_test.cpp

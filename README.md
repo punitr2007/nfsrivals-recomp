@@ -30,7 +30,7 @@ the shadows, grass and reflections of the console and some of the settings of th
 |---|---|
 | Start, movies, menus, garage, map | Yes |
 | Open world, races against the AI, pursuits | Yes. One race was driven from start to finish, by a test program |
-| Speed | 60 fps in menus and mostly 57 to 60 while driving, with dips to about 45 in some places and after crashes (Ryzen 5 5600H, RTX 3050 Laptop with 4 GB) |
+| Speed | 60 fps in menus and mostly 57 to 60 while driving, with dips to about 52 at the slowest place known, and for a moment after crashes (Ryzen 5 5600H, RTX 3050 Laptop with 4 GB) |
 | Picture | 1920x1056. The game itself has black bars above and below, 12 lines each at that size |
 | Controls | Keyboard. Gamepads are supported but not tested |
 | Saving | Yes. Points and objectives are back after a restart |

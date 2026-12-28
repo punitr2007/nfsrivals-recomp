@@ -66,6 +66,8 @@ constexpr auto kTitleSettings = std::to_array<TitleSetting>({
     // Depth and flags of the 40x22 parts of the screen, which choose the shadows; the brightness; the sky's average color; where
     // grass grows; and the lamps of each part. The game reads the one for grass only once, so that one has to be exact.
     {"gpu.xenos.readback_list", "37:64x22m 6:64x22m 32:32x1 6:64x1 6:64x64w A05F32461906C0B0"},
+    // The engine would check all memory that a frame uses, 19 MB, in every frame, although it already sees each write of the game.
+    {"gpu.xenos.clear_memory_page_state", "false"},
     {"hid.drivers", "sdl3,xinput"},
     // The keyboard and every pad play together as the first player.
     {"hid.mnk_mode", "true"},
